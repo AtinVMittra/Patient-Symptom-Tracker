@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClearHealth — AI Symptom Checker</title>
+  <style>
+    /* ── Reset & Base ───────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:          #FAFAF8;
+      --surface:     #FFFFFF;
+      --teal:        #3D9E8C;
+      --teal-light:  #EAF6F3;
+      --teal-dark:   #2D7A6B;
+      --border:      #E8E8E4;
+      --text:        #1A1A1A;
+      --text-muted:  #6B7280;
+      --green:       #22C55E;
+      --green-bg:    #F0FDF4;
+      --amber:       #F59E0B;
+      --amber-bg:    #FFFBEB;
+      --red:         #EF4444;
+      --red-bg:      #FEF2F2;
+      --radius:      16px;
+      --radius-sm:   10px;
+      --shadow:      0 2px 16px rgba(0,0,0,0.06);
+      --shadow-lg:   0 8px 40px rgba(0,0,0,0.10);
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      color: var(--text);
+      line-height: 1.6;
+      font-size: 16px;
+    }
+
+    /* ── Layout Shell ───────────────────────────────────────────────── */
+    .app {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px 48px;
+    }
+
+    .screen {
+      display: none;
+      width: 100%;
+      max-width: 640px;
+      flex-direction: column;
+      align-items: center;
+      animation: fadeUp 0.35s ease both;
+    }
+    .screen.active { display: flex; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(18px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── Header ─────────────────────────────────────────────────────── */
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+      margin-top: 12px;
+    }
+
+    .brand-icon {
+      width: 36px; height: 36px;
+      background: var(--teal);
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-icon svg { color: white; }
+
+    .brand-name {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--teal-dark);
+      letter-spacing: -0.3px;
+    }
+
+    /* ── Welcome Screen ──────────────────────────────────────────────── */
+    #screen-welcome {
+      padding-top: 32px;
+    }
+
+    .welcome-card {
+      width: 100%;
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 32px 28px 28px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+    }
+
+    .welcome-hero {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+
+    .welcome-hero h1 {
+      font-size: 26px;
+      font-weight: 700;
+      line-height: 1.3;
+      color: var(--text);
+      margin-bottom: 10px;
+    }
+
+    .welcome-hero p {
+      font-size: 15px;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    .pulse-ring {
+      width: 72px; height: 72px;
+      background: var(--teal-light);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 20px;
+      position: relative;
+    }
+
+    .pulse-ring::before {
+      content: '';
+      position: absolute;
+      inset: -8px;
+      border-radius: 50%;
+      border: 2px solid var(--teal);
+      opacity: 0.25;
+      animation: pulse 2.5s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 0.25; }
+      50% { transform: scale(1.1); opacity: 0.1; }
+    }
+
+    .symptom-label {
+      display: block;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 10px;
+    }
+
+    .symptom-textarea {
+      width: 100%;
+      min-height: 110px;
+      padding: 14px 16px;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 15px;
+      font-family: inherit;
+      line-height: 1.6;
+      color: var(--text);
+      background: var(--bg);
+      resize: vertical;
+      transition: border-color 0.2s;
+      outline: none;
+    }
+
+    .symptom-textarea:focus {
+      border-color: var(--teal);
+      background: #fff;
+    }
+
+    .symptom-textarea::placeholder {
+      color: #B0B0A8;
+    }
+
+    .btn-primary {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 15px 24px;
+      margin-top: 14px;
+      background: var(--teal);
+      color: white;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-size: 16px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+    }
+
+    .btn-primary:hover { background: var(--teal-dark); }
+    .btn-primary:active { transform: scale(0.98); }
+    .btn-primary:disabled {
+      background: #B0C8C3;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .trust-badges {
+      display: flex;
+      gap: 16px;
+      justify-content: center;
+      margin-top: 20px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .badge svg { color: var(--teal); flex-shrink: 0; }
+
+    /* ── Chat Screen ─────────────────────────────────────────────────── */
+    #screen-chat {
+      padding-top: 16px;
+      height: 100vh;
+      max-height: 100vh;
+    }
+
+    .chat-header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 0 16px;
+    }
+
+    .chat-header .back-btn {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 13px;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.2s;
+    }
+
+    .chat-header .back-btn:hover {
+      border-color: var(--teal);
+      color: var(--teal);
+    }
+
+    .chat-status {
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .status-dot {
+      width: 7px; height: 7px;
+      background: var(--green);
+      border-radius: 50%;
+    }
+
+    .chat-window {
+      width: 100%;
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 4px 0 12px;
+      /* scrollbar */
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+
+    .chat-window::-webkit-scrollbar { width: 4px; }
+    .chat-window::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+    .bubble-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+    }
+
+    .bubble-row.user { justify-content: flex-end; }
+    .bubble-row.assistant { justify-content: flex-start; }
+
+    .avatar {
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      background: var(--teal-light);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      font-size: 13px;
+    }
+
+    .bubble {
+      max-width: 78%;
+      padding: 12px 16px;
+      border-radius: 18px;
+      font-size: 15px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .bubble-row.user .bubble {
+      background: var(--teal);
+      color: white;
+      border-bottom-right-radius: 5px;
+    }
+
+    .bubble-row.assistant .bubble {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 5px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+    }
+
+    .typing-indicator {
+      display: flex;
+      gap: 4px;
+      padding: 14px 16px;
+      align-items: center;
+    }
+
+    .typing-dot {
+      width: 7px; height: 7px;
+      background: var(--teal);
+      border-radius: 50%;
+      opacity: 0.5;
+      animation: typingBounce 1.2s ease-in-out infinite;
+    }
+
+    .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes typingBounce {
+      0%, 60%, 100% { transform: translateY(0); opacity: 0.5; }
+      30% { transform: translateY(-5px); opacity: 1; }
+    }
+
+    .chat-input-area {
+      width: 100%;
+      padding: 12px 0 0;
+      border-top: 1px solid var(--border);
+    }
+
+    .chat-input-row {
+      display: flex;
+      gap: 8px;
+      align-items: flex-end;
+    }
+
+    .chat-input {
+      flex: 1;
+      padding: 12px 16px;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 15px;
+      font-family: inherit;
+      line-height: 1.5;
+      color: var(--text);
+      background: var(--surface);
+      resize: none;
+      outline: none;
+      transition: border-color 0.2s;
+      max-height: 120px;
+      min-height: 46px;
+    }
+
+    .chat-input:focus { border-color: var(--teal); }
+    .chat-input::placeholder { color: #B0B0A8; }
+
+    .send-btn {
+      width: 46px; height: 46px;
+      background: var(--teal);
+      border: none;
+      border-radius: var(--radius-sm);
+      color: white;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      transition: background 0.2s, transform 0.1s;
+    }
+
+    .send-btn:hover { background: var(--teal-dark); }
+    .send-btn:active { transform: scale(0.95); }
+    .send-btn:disabled { background: #B0C8C3; cursor: not-allowed; transform: none; }
+
+    /* ── Assessment Screen ───────────────────────────────────────────── */
+    #screen-assess {
+      padding-top: 16px;
+    }
+
+    .assess-header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 0 20px;
+    }
+
+    .assess-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .reasoning-box {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px 24px;
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+    }
+
+    .reasoning-label {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--teal);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .reasoning-label .thinking-spinner {
+      width: 10px; height: 10px;
+      border: 1.5px solid var(--teal);
+      border-top-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: inline-block;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .reasoning-label .thinking-spinner.done {
+      animation: none;
+      border-color: var(--teal);
+      border-top-color: var(--teal);
+      background: var(--teal);
+      border-radius: 50%;
+      width: 10px; height: 10px;
+    }
+
+    .reasoning-text {
+      font-size: 14px;
+      color: var(--text-muted);
+      line-height: 1.7;
+      white-space: pre-wrap;
+      word-break: break-word;
+      min-height: 40px;
+    }
+
+    .cursor-blink {
+      display: inline-block;
+      width: 2px;
+      height: 1em;
+      background: var(--teal);
+      margin-left: 1px;
+      vertical-align: text-bottom;
+      animation: blink 0.8s step-end infinite;
+    }
+
+    @keyframes blink {
+      50% { opacity: 0; }
+    }
+
+    /* ── Triage Card ─────────────────────────────────────────────────── */
+    .triage-card {
+      width: 100%;
+      border-radius: var(--radius);
+      padding: 28px 24px 24px;
+      box-shadow: var(--shadow-lg);
+      border: 1px solid;
+      animation: fadeUp 0.45s ease both;
+      margin-bottom: 20px;
+    }
+
+    .triage-card.monitor  { background: var(--green-bg);  border-color: #BBF7D0; }
+    .triage-card.doctor   { background: var(--amber-bg);  border-color: #FDE68A; }
+    .triage-card.urgent   { background: var(--red-bg);    border-color: #FECACA; }
+
+    .triage-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 16px;
+    }
+
+    .triage-card.monitor .triage-badge { background: #DCFCE7; color: #15803D; }
+    .triage-card.doctor  .triage-badge { background: #FEF3C7; color: #B45309; }
+    .triage-card.urgent  .triage-badge { background: #FEE2E2; color: #B91C1C; }
+
+    .triage-icon {
+      width: 18px; height: 18px;
+    }
+
+    .triage-heading {
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1.3;
+      margin-bottom: 10px;
+    }
+
+    .triage-card.monitor .triage-heading { color: #14532D; }
+    .triage-card.doctor  .triage-heading { color: #78350F; }
+    .triage-card.urgent  .triage-heading { color: #7F1D1D; }
+
+    .triage-explanation {
+      font-size: 15px;
+      line-height: 1.65;
+      margin-bottom: 18px;
+    }
+
+    .triage-card.monitor .triage-explanation { color: #166534; }
+    .triage-card.doctor  .triage-explanation { color: #92400E; }
+    .triage-card.urgent  .triage-explanation { color: #991B1B; }
+
+    .rec-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .rec-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .triage-card.monitor .rec-item { color: #166534; }
+    .triage-card.doctor  .rec-item { color: #92400E; }
+    .triage-card.urgent  .rec-item { color: #991B1B; }
+
+    .rec-bullet {
+      width: 20px; height: 20px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .triage-card.monitor .rec-bullet { background: #DCFCE7; color: #15803D; }
+    .triage-card.doctor  .rec-bullet { background: #FEF3C7; color: #B45309; }
+    .triage-card.urgent  .rec-bullet { background: #FEE2E2; color: #B91C1C; }
+
+    /* ── Restart Button ─────────────────────────────────────────────── */
+    .btn-ghost {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 11px 22px;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.2s;
+      margin-top: 4px;
+    }
+
+    .btn-ghost:hover {
+      border-color: var(--teal);
+      color: var(--teal);
+    }
+
+    /* ── Disclaimer ──────────────────────────────────────────────────── */
+    .disclaimer {
+      margin-top: 20px;
+      padding: 12px 16px;
+      background: #F3F4F6;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.5;
+      text-align: center;
+      width: 100%;
+    }
+
+    .disclaimer strong { color: #6B7280; }
+
+    /* ── Error State ─────────────────────────────────────────────────── */
+    .error-bubble {
+      background: #FEF2F2;
+      border: 1px solid #FECACA;
+      color: #991B1B;
+      padding: 12px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 14px;
+      width: 100%;
+      text-align: center;
+    }
+
+    /* ── Responsive ──────────────────────────────────────────────────── */
+    @media (max-width: 480px) {
+      .welcome-card { padding: 24px 20px 20px; }
+      .bubble { max-width: 88%; font-size: 14px; }
+      .triage-card { padding: 22px 18px 20px; }
+      .reasoning-box { padding: 18px 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+
+    <!-- ══════════════════ WELCOME SCREEN ══════════════════ -->
+    <div id="screen-welcome" class="screen active">
+      <div class="brand">
+        <div class="brand-icon">
+          <!-- Heart pulse icon -->
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+          </svg>
+        </div>
+        <span class="brand-name">ClearHealth</span>
+      </div>
+
+      <div class="welcome-card">
+        <div class="welcome-hero">
+          <div class="pulse-ring">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#3D9E8C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+            </svg>
+          </div>
+          <h1>What's bothering you today?</h1>
+          <p>Describe your symptoms and I'll ask a few questions, then give you a personalised care recommendation — instantly.</p>
+        </div>
+
+        <label class="symptom-label" for="initial-input">Tell me what you're experiencing</label>
+        <textarea
+          id="initial-input"
+          class="symptom-textarea"
+          placeholder="e.g. I've had a headache for the past two days with some neck stiffness…"
+          rows="4"
+        ></textarea>
+
+        <button class="btn-primary" id="start-btn" onclick="startChat()">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+          </svg>
+          Get Started
+        </button>
+
+        <div class="trust-badges">
+          <div class="badge">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            Private &amp; secure
+          </div>
+          <div class="badge">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            Results in under 60s
+          </div>
+          <div class="badge">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+            Powered by Claude AI
+          </div>
+        </div>
+      </div>
+
+      <div class="disclaimer">
+        <strong>Demo only.</strong> This is not a substitute for professional medical advice, diagnosis, or treatment. Always consult a qualified healthcare provider.
+      </div>
+    </div>
+
+    <!-- ══════════════════ CHAT SCREEN ══════════════════ -->
+    <div id="screen-chat" class="screen">
+      <div class="chat-header">
+        <button class="back-btn" onclick="resetToWelcome()">← Start over</button>
+        <div class="brand" style="margin:0; gap:7px;">
+          <div class="brand-icon" style="width:28px;height:28px;border-radius:8px;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+          </div>
+          <span class="brand-name" style="font-size:16px;">ClearHealth</span>
+        </div>
+        <div class="chat-status">
+          <div class="status-dot"></div>
+          Active
+        </div>
+      </div>
+
+      <div id="chat-window" class="chat-window"></div>
+
+      <div class="chat-input-area">
+        <div class="chat-input-row">
+          <textarea
+            id="chat-input"
+            class="chat-input"
+            placeholder="Type your response…"
+            rows="1"
+            onkeydown="handleChatKey(event)"
+            oninput="autoResize(this)"
+          ></textarea>
+          <button class="send-btn" id="send-btn" onclick="sendMessage()">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="disclaimer" style="margin-top:12px;">
+        <strong>Demo only.</strong> Not a substitute for professional medical advice.
+      </div>
+    </div>
+
+    <!-- ══════════════════ ASSESSMENT SCREEN ══════════════════ -->
+    <div id="screen-assess" class="screen">
+      <div class="assess-header">
+        <button class="back-btn" onclick="resetToWelcome()">← Start over</button>
+        <span class="assess-title">Your Assessment</span>
+        <div style="width:80px;"></div>
+      </div>
+
+      <!-- Reasoning box (streams first) -->
+      <div class="reasoning-box" id="reasoning-box">
+        <div class="reasoning-label" id="reasoning-label">
+          <span class="thinking-spinner" id="thinking-spinner"></span>
+          How we reached this conclusion
+        </div>
+        <div class="reasoning-text" id="reasoning-text">
+          <span id="reasoning-content"></span><span class="cursor-blink" id="cursor"></span>
+        </div>
+      </div>
+
+      <!-- Triage card (revealed after streaming) -->
+      <div id="triage-card-container"></div>
+
+      <button class="btn-ghost" onclick="resetToWelcome()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.95"/></svg>
+        Check another symptom
+      </button>
+
+      <div class="disclaimer">
+        <strong>Demo only.</strong> This is not a substitute for professional medical advice, diagnosis, or treatment. Always consult a qualified healthcare provider.
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       APPLICATION LOGIC
+  ══════════════════════════════════════════════════════════════ -->
+  <script>
+    // ── State ────────────────────────────────────────────────────────────
+    let conversationHistory = [];   // { role, content }[]
+    let isAwaitingResponse = false;
+
+    // Typewriter queue
+    let typewriterQueue = '';
+    let typewriterInterval = null;
+    let typewriterTarget = null;
+
+    // ── Screen Navigation ────────────────────────────────────────────────
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    }
+
+    function resetToWelcome() {
+      conversationHistory = [];
+      isAwaitingResponse = false;
+      document.getElementById('chat-window').innerHTML = '';
+      document.getElementById('initial-input').value = '';
+      document.getElementById('chat-input').value = '';
+      document.getElementById('reasoning-content').textContent = '';
+      document.getElementById('triage-card-container').innerHTML = '';
+      stopTypewriter();
+      showScreen('screen-welcome');
+    }
+
+    // ── Welcome → Chat ───────────────────────────────────────────────────
+    async function startChat() {
+      const input = document.getElementById('initial-input').value.trim();
+      if (!input) return;
+
+      const btn = document.getElementById('start-btn');
+      btn.disabled = true;
+      btn.textContent = 'Starting…';
+
+      // Seed the history with the user's initial message
+      conversationHistory = [{ role: 'user', content: input }];
+
+      showScreen('screen-chat');
+      appendBubble('user', input);
+      showTyping();
+
+      await fetchNextQuestion();
+    }
+
+    // ── Send a chat message ───────────────────────────────────────────────
+    async function sendMessage() {
+      const inputEl = document.getElementById('chat-input');
+      const text = inputEl.value.trim();
+      if (!text || isAwaitingResponse) return;
+
+      inputEl.value = '';
+      inputEl.style.height = 'auto';
+      autoResize(inputEl);
+
+      appendBubble('user', text);
+      conversationHistory.push({ role: 'user', content: text });
+
+      showTyping();
+      await fetchNextQuestion();
+    }
+
+    function handleChatKey(e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    }
+
+    function autoResize(el) {
+      el.style.height = 'auto';
+      el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+    }
+
+    // ── Call /api/chat ────────────────────────────────────────────────────
+    async function fetchNextQuestion() {
+      isAwaitingResponse = true;
+      setInputDisabled(true);
+
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messages: conversationHistory }),
+        });
+
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        const data = await res.json();
+        hideTyping();
+
+        conversationHistory.push({ role: 'assistant', content: data.message });
+        appendBubble('assistant', data.message);
+
+        if (data.done) {
+          // Transition to assessment after a short pause
+          setInputDisabled(true);
+          setTimeout(() => runAssessment(), 1200);
+        } else {
+          isAwaitingResponse = false;
+          setInputDisabled(false);
+          document.getElementById('chat-input').focus();
+        }
+      } catch (err) {
+        hideTyping();
+        isAwaitingResponse = false;
+        setInputDisabled(false);
+        appendError('Something went wrong. Please try again.');
+        console.error(err);
+      }
+    }
+
+    // ── Call /api/assess (streaming) ──────────────────────────────────────
+    async function runAssessment() {
+      showScreen('screen-assess');
+
+      // Reset reasoning display
+      const contentEl = document.getElementById('reasoning-content');
+      const cursorEl = document.getElementById('cursor');
+      const spinnerEl = document.getElementById('thinking-spinner');
+      contentEl.textContent = '';
+      cursorEl.style.display = 'inline-block';
+      spinnerEl.className = 'thinking-spinner';
+
+      let accumulated = '';
+      typewriterQueue = '';
+      typewriterTarget = contentEl;
+      startTypewriter();
+
+      try {
+        const res = await fetch('/api/assess', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messages: conversationHistory }),
+        });
+
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop(); // keep incomplete line
+
+          for (const line of lines) {
+            if (!line.startsWith('data: ')) continue;
+            const payload = line.slice(6).trim();
+            if (payload === '[DONE]') continue;
+
+            try {
+              const parsed = JSON.parse(payload);
+              if (parsed.error) throw new Error(parsed.error);
+              if (parsed.text) {
+                accumulated += parsed.text;
+                // Feed into typewriter queue — but stop feeding at the JSON fence
+                const fenceIdx = accumulated.indexOf('```json');
+                if (fenceIdx === -1) {
+                  // haven't hit JSON yet — show everything
+                  typewriterQueue += parsed.text;
+                } else {
+                  // only show reasoning text (before the fence)
+                  const visiblePart = accumulated.slice(0, fenceIdx);
+                  typewriterQueue = visiblePart.slice(contentEl.textContent.length);
+                }
+              }
+            } catch {
+              // skip malformed SSE lines
+            }
+          }
+        }
+
+        // Streaming done — flush remaining queue then render result
+        await waitForTypewriter();
+        stopTypewriter();
+        cursorEl.style.display = 'none';
+        spinnerEl.className = 'thinking-spinner done';
+
+        // Parse the JSON result block from the full accumulated text
+        renderTriageCard(accumulated);
+
+      } catch (err) {
+        stopTypewriter();
+        cursorEl.style.display = 'none';
+        document.getElementById('triage-card-container').innerHTML =
+          `<div class="error-bubble">Assessment failed: ${err.message}</div>`;
+        console.error(err);
+      }
+    }
+
+    // ── Typewriter Engine ─────────────────────────────────────────────────
+    function startTypewriter() {
+      if (typewriterInterval) return;
+      typewriterInterval = setInterval(() => {
+        if (!typewriterQueue || !typewriterTarget) return;
+        // Burst a few chars per tick for a natural feel
+        const burst = Math.min(3, typewriterQueue.length);
+        typewriterTarget.textContent += typewriterQueue.slice(0, burst);
+        typewriterQueue = typewriterQueue.slice(burst);
+
+        // Auto-scroll reasoning box
+        const box = document.getElementById('reasoning-box');
+        box.scrollTop = box.scrollHeight;
+      }, 18);
+    }
+
+    function stopTypewriter() {
+      if (typewriterInterval) {
+        clearInterval(typewriterInterval);
+        typewriterInterval = null;
+      }
+      // Flush any remaining queue immediately
+      if (typewriterTarget && typewriterQueue) {
+        typewriterTarget.textContent += typewriterQueue;
+        typewriterQueue = '';
+      }
+    }
+
+    function waitForTypewriter() {
+      return new Promise(resolve => {
+        const check = setInterval(() => {
+          if (!typewriterQueue) {
+            clearInterval(check);
+            resolve();
+          }
+        }, 50);
+      });
+    }
+
+    // ── Render Triage Card ────────────────────────────────────────────────
+    function renderTriageCard(fullText) {
+      const jsonMatch = fullText.match(/```json\s*([\s\S]*?)\s*```/);
+      if (!jsonMatch) {
+        document.getElementById('triage-card-container').innerHTML =
+          `<div class="error-bubble">Could not parse triage result. Please try again.</div>`;
+        return;
+      }
+
+      let data;
+      try {
+        data = JSON.parse(jsonMatch[1]);
+      } catch {
+        document.getElementById('triage-card-container').innerHTML =
+          `<div class="error-bubble">Invalid triage data received. Please try again.</div>`;
+        return;
+      }
+
+      const config = {
+        monitor_at_home: {
+          cls: 'monitor',
+          badge: 'Monitor at Home',
+          heading: 'You can manage this at home',
+          icon: `<svg class="triage-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>`,
+        },
+        see_doctor_soon: {
+          cls: 'doctor',
+          badge: 'See a Doctor Soon',
+          heading: 'Book a doctor appointment soon',
+          icon: `<svg class="triage-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`,
+        },
+        urgent_care_er: {
+          cls: 'urgent',
+          badge: 'Urgent Care / ER',
+          heading: 'Seek medical attention now',
+          icon: `<svg class="triage-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
+        },
+      };
+
+      const level = data.triage_level in config ? data.triage_level : 'monitor_at_home';
+      const { cls, badge, heading, icon } = config[level];
+      const recs = Array.isArray(data.recommendations) ? data.recommendations : [];
+
+      const html = `
+        <div class="triage-card ${cls}">
+          <div class="triage-badge">${icon} ${badge}</div>
+          <h2 class="triage-heading">${heading}</h2>
+          <p class="triage-explanation">${escapeHtml(data.explanation || '')}</p>
+          ${recs.length ? `
+            <ul class="rec-list">
+              ${recs.map((r, i) => `
+                <li class="rec-item">
+                  <span class="rec-bullet">${i + 1}</span>
+                  <span>${escapeHtml(r)}</span>
+                </li>
+              `).join('')}
+            </ul>
+          ` : ''}
+        </div>
+      `;
+
+      document.getElementById('triage-card-container').innerHTML = html;
+    }
+
+    // ── Chat UI Helpers ───────────────────────────────────────────────────
+    function appendBubble(role, text) {
+      const window = document.getElementById('chat-window');
+      const row = document.createElement('div');
+      row.className = `bubble-row ${role}`;
+
+      if (role === 'assistant') {
+        row.innerHTML = `
+          <div class="avatar">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3D9E8C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+            </svg>
+          </div>
+          <div class="bubble">${escapeHtml(text)}</div>
+        `;
+      } else {
+        row.innerHTML = `<div class="bubble">${escapeHtml(text)}</div>`;
+      }
+
+      window.appendChild(row);
+      window.scrollTop = window.scrollHeight;
+    }
+
+    function showTyping() {
+      const window = document.getElementById('chat-window');
+      const row = document.createElement('div');
+      row.className = 'bubble-row assistant';
+      row.id = 'typing-indicator';
+      row.innerHTML = `
+        <div class="avatar">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3D9E8C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+          </svg>
+        </div>
+        <div class="bubble">
+          <div class="typing-indicator">
+            <div class="typing-dot"></div>
+            <div class="typing-dot"></div>
+            <div class="typing-dot"></div>
+          </div>
+        </div>
+      `;
+      window.appendChild(row);
+      window.scrollTop = window.scrollHeight;
+    }
+
+    function hideTyping() {
+      const indicator = document.getElementById('typing-indicator');
+      if (indicator) indicator.remove();
+    }
+
+    function appendError(message) {
+      const window = document.getElementById('chat-window');
+      const div = document.createElement('div');
+      div.className = 'error-bubble';
+      div.textContent = message;
+      window.appendChild(div);
+      window.scrollTop = window.scrollHeight;
+    }
+
+    function setInputDisabled(disabled) {
+      document.getElementById('chat-input').disabled = disabled;
+      document.getElementById('send-btn').disabled = disabled;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // ── Keyboard shortcut: Enter on welcome screen ────────────────────────
+    document.getElementById('initial-input').addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        startChat();
+      }
+    });
+  </script>
+</body>
+</html>
